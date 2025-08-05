@@ -1,0 +1,57 @@
+import psutil
+import time
+import pandas as pd
+import joblib
+from sklearn.linear_model import LinearRegression
+import matplotlib.pyplot as plt
+
+DATA_FILE = "cpu_data.csv"
+
+# Step 1: Collect CPU usage data
+def collect_data(seconds=60, interval=1):
+    usage_data = []
+
+    print(f"Collecting CPU data for {seconds} seconds...")
+    for _ in range(seconds):
+        usage = psutil.cpu_percent(interval=interval)
+        usage_data.append(usage)
+        print(f"CPU Usage: {usage}%")
+
+    df = pd.DataFrame({'cpu_usage': usage_data})
+    df['time'] = df.index
+    df.to_csv(DATA_FILE, index=False)
+    print("Data collection complete. Saved to cpu_data.csv")
+
+# Step 2: Train a model
+def train_model():
+    df = pd.read_csv(DATA_FILE)
+    X = df[['time']]
+    y = df['cpu_usage']
+    model = LinearRegression()
+    model.fit(X, y)
+    joblib.dump(model, 'model.pkl')
+    print("Model trained and saved as model.pkl")
+
+# Step 3: Predict next values
+def predict_next(seconds=10):
+    model = joblib.load('model.pkl')
+    last_time = pd.read_csv(DATA_FILE)['time'].iloc[-1]
+    next_times = [[last_time + i] for i in range(1, seconds + 1)]
+    predictions = model.predict(next_times)
+
+    print("Predicted CPU usage for next seconds:")
+    for i, pred in enumerate(predictions):
+        print(f"Time +{i+1}: {pred:.2f}%")
+
+    
+    plt.plot(range(1, seconds + 1), predictions, marker='o')
+    plt.title("Predicted CPU Usage")
+    plt.xlabel("Next Seconds")
+    plt.ylabel("CPU Usage (%)")
+    plt.grid(True)
+    plt.show()
+
+if __name__ == "__main__":
+    collect_data(seconds=60)      
+    train_model()
+    predict_next(seconds=10)      
